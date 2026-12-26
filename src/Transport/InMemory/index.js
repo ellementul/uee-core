@@ -1,3 +1,5 @@
+import { AbstractConnection } from "../index.js"
+
 /**
  * Синглтон-реестр для имитации сети.
  * Хранит все зарегистрированные хосты для возможности подключения клиентов.
@@ -29,38 +31,13 @@ const registry = {
   }
 }
 
-/**
- * Базовый интерфейс соединения.
- * Все методы должны быть реализованы в наследниках.
- */
-class Connection {
-  send(data) {
-    throw new Error("Method 'send' must be implemented")
-  }
-  
-  onMessage(callback) {
-    throw new Error("Method 'onMessage' must be implemented")
-  }
-  
-  close() {
-    throw new Error("Method 'close' must be implemented")
-  }
-  
-  onClose(callback) {
-    throw new Error("Method 'onClose' must be implemented")
-  }
-  
-  onError(callback) {
-    throw new Error("Method 'onError' must be implemented")
-  }
-}
 
 /**
  * Мок соединения для тестирования.
  * Имитирует сетевую задержку и ошибки.
  * Работает с сериализованными данными (строками).
  */
-class MockConnection extends Connection {
+class MockConnection extends AbstractConnection {
   constructor({ delay = 0, errorRate = 0 } = {}) {
     super()
     this._delay = delay
@@ -168,7 +145,7 @@ class MockConnection extends Connection {
  * Оборачивает Connection и конвертирует объекты в JSON и обратно.
  * Реализует тот же интерфейс что и Connection (паттерн Декоратор).
  */
-class SerializationMiddleware extends Connection {
+class SerializationMiddleware extends AbstractConnection {
   constructor(connection) {
     super()
     this._connection = connection
@@ -250,6 +227,7 @@ class HostConnectionFactory {
       throw new TypeError("Host name is required")
     }
     
+    this.isHost = true
     this._name = name
     this._delay = delay
     this._errorRate = errorRate
@@ -329,6 +307,7 @@ class HostConnectionFactory {
  */
 class ClientConnectionFactory {
   constructor({ delay = 0, errorRate = 0 } = {}) {
+    this.isHost = false
     this._delay = delay
     this._errorRate = errorRate
     this._connections = new Set()
@@ -345,6 +324,8 @@ class ClientConnectionFactory {
       throw new TypeError("Host name is required")
     }
     
+    if (this._stopped) return
+    
     this._onConnection = callback
     
     // Создаём новое соединение
@@ -352,6 +333,8 @@ class ClientConnectionFactory {
   }
   
   _connectTo(hostName) {
+    if (this._stopped) return
+    
     const host = registry.get(hostName)
     
     if (!host) {
@@ -418,7 +401,7 @@ class ClientConnectionFactory {
 }
 
 export {
-  Connection,
+  AbstractConnection as Connection,
   MockConnection,
   SerializationMiddleware,
   HostConnectionFactory,

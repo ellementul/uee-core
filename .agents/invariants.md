@@ -24,5 +24,5 @@
 
 ## Транспорт
 
-12. **Интерфейс соединения фиксирован.** `AbstractConnection` описывает `send`, `onMessage`, `close`, `onClose`, `onError`; middleware сохраняет тот же интерфейс (`src/Transport/index.js`, `src/Transport/InMemory/index.js:148-218`).
+12. **Интерфейс соединения фиксирован.** `AbstractConnection` описывает `send`, `onMessage`, `close`, `onClose`, `onError`; middleware сохраняет тот же интерфейс (`src/Transport/index.js`, `src/Transport/InMemory/index.js:148-222`).
 13. **Транспорт для инструмента проверяется по контракту.** `TransportTool` требует булево свойство `isHost` и методы `onError(callback)` и `onConnection(callback)`; хост дополнительно требует инструмент комнаты с `addMember`, `children`, `sendEvent` (`src/Tools/transport/index.js:77-105`).

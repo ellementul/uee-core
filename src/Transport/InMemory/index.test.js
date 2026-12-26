@@ -264,6 +264,32 @@ test('ClientConnectionFactory: requires host name', t => {
   client.stop()
 })
 
+test('ClientConnectionFactory: does not connect after stop', async t => {
+  const host = new HostConnectionFactory({ name: 'stopped-client-host', delay: 0 })
+  const client = new ClientConnectionFactory({ delay: 0 })
+  
+  const hostCallback = sinon.fake()
+  const clientCallback = sinon.fake()
+  
+  host.onConnection(hostCallback)
+  client.onConnection(clientCallback, 'stopped-client-host')
+  await later(10)
+  
+  t.true(clientCallback.calledOnce)
+  t.true(hostCallback.calledOnce)
+  
+  client.stop()
+  await later(10)
+  
+  client.onConnection(clientCallback, 'stopped-client-host')
+  await later(10)
+  
+  t.true(clientCallback.calledOnce, 'Stopped client must not call the connection callback')
+  t.true(hostCallback.calledOnce, 'Stopped client must not create a host connection')
+  
+  host.stop()
+})
+
 // === Интеграционные тесты ===
 
 test('Integration: host and client exchange messages', async t => {
@@ -452,6 +478,17 @@ test('Integration: message order preserved between host and client', async t => 
     t.deepEqual(clientMessages[i], { seq: i, from: 'host' })
   }
   
+  host.stop()
+  client.stop()
+})
+
+test('connection factories expose isHost', t => {
+  const host = new HostConnectionFactory({ name: 'role-test-host' })
+  const client = new ClientConnectionFactory()
+
+  t.true(host.isHost)
+  t.false(client.isHost)
+
   host.stop()
   client.stop()
 })
