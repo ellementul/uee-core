@@ -70,6 +70,27 @@ test('subscribeToOutsideRoom', async t => {
     t.true(callback.calledOnceWith({ system: "test" }))
 })
 
+test('subscriber exception does not stop delivery to other members', t => {
+    const provider = new Provider
+    const room = new MemberFactory("room")
+    room.makeRoom({ provider })
+
+    const failingMember = new MemberFactory("failing")
+    const receivingMember = new MemberFactory("receiving")
+    room.addMember(failingMember)
+    room.addMember(receivingMember)
+
+    const event = EventFactory(Types.Object.Def({ system: "test" }))
+    const error = new Error("Subscriber failed")
+    const received = sinon.fake()
+
+    failingMember.subscribe(event, () => { throw error })
+    receivingMember.subscribe(event, received)
+
+    t.notThrows(() => room.send(event))
+    t.true(received.calledOnce)
+})
+
 test('three room: bubbling and subscribe level up', async t => {
     const host = new MemberFactory()
     const client1 = new MemberFactory()

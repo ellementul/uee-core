@@ -223,6 +223,16 @@ export class MemberFactory {
                 }
             }
 
+            const isolatedCallback = callback
+            callback = (msg) => {
+                try {
+                    isolatedCallback(msg)
+                }
+                catch(err) {
+                    if(this.tools.logging)
+                        this.throwError(err)
+                }
+            }
 
             if(this.tools.room) {
                 this.tools.room.subscribe(msgType, callback, memberUid, getSelfEvent, limit)

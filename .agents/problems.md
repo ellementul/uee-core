@@ -4,7 +4,7 @@
 
 ## Неограниченный рост `MemberFactory.caches`
 
-`CACHE_LIMIT` (`src/Member/index.js:5`) ограничивает только размер `Set` внутри ключа (`src/Member/index.js:188-191`), но не количество самих ключей `${sourceUid}:${memberUid}` в `Map` (`src/Member/index.js:174-181`). `destroy()` кэш не очищает (`src/Member/index.js:309-332`). Ключи приходят из внешних событий, поэтому число ключей растёт без границы.
+`CACHE_LIMIT` (`src/Member/index.js:5`) ограничивает только размер `Set` внутри ключа (`src/Member/index.js:188-191`), но не количество самих ключей `${sourceUid}:${memberUid}` в `Map` (`src/Member/index.js:174-181`). `destroy()` кэш не очищает (`src/Member/index.js:319-342`). Ключи приходят из внешних событий, поэтому число ключей растёт без границы.
 
 ## Циклические зависимости в `addMember`
 
@@ -24,7 +24,7 @@
 
 ## `destroy()` не останавливает участника и инструмент RelationTool
 
-`recursiveTimer` бесконечно перепланирует `setTimeout` (`src/Tools/relations/tool.js:53-63`), хотя инструмент не предоставляет `destroy()` (`:114-137`). `Member.destroy()` вызывает только те `destroy`, которые есть у инструментов (`src/Member/index.js:309-332`), и не очищает `tools`, слушателей провайдера и флаг готовности: `isReadyToSend()` остаётся истинным (`:29-31`). Таймеры продолжают работать после `destroy()`; каждый `LoggerFactory` также создаёт такой таймер.
+`recursiveTimer` бесконечно перепланирует `setTimeout` (`src/Tools/relations/tool.js:53-63`), хотя инструмент не предоставляет `destroy()` (`:114-137`). `Member.destroy()` вызывает только те `destroy`, которые есть у инструментов (`src/Member/index.js:319-342`), и не очищает `tools`, слушателей провайдера и флаг готовности: `isReadyToSend()` остаётся истинным (`:29-31`). Таймеры продолжают работать после `destroy()`; каждый `LoggerFactory` также создаёт такой таймер.
 
 ## `BrowserTicker` не освобождает Worker и Blob-URL
 
@@ -32,15 +32,11 @@ Worker создаётся из Blob-URL (`src/Ticker/browser.js:3-6`), но `sto
 
 ## `subscribedOutEvents` теряет типы и не очищается
 
-Карта хранит один `msgType` на `memberUid` (`src/Member/index.js:290`): вторая подписка с тем же `memberUid` затирает первую. `leaveRoom` снимает только сохранённый тип и не удаляет записи карты (`:334-347`), поэтому после выхода из комнаты остаются устаревшие подписки и ссылки.
+Карта хранит один `msgType` на `memberUid` (`src/Member/index.js:300`): вторая подписка с тем же `memberUid` затирает первую. `leaveRoom` снимает только сохранённый тип и не удаляет записи карты (`:344-357`), поэтому после выхода из комнаты остаются устаревшие подписки и ссылки.
 
 ## `ClientToolFactory` не реализует внешний интерфейс комнаты
 
-`src/Tools/transport/index.js:50-56` хранит участников, но не реализует `deleteMember`, а `memberUid()` возвращает `undefined`; `sendEvent`, `subscribe` и `unsubscribe` — пустые заглушки. `Member.setOutsideRoom` использует `room.memberUid()` как ключ `outsideRooms` (`src/Member/index.js:259-265`), поэтому клиентская комната попадает под ключ `undefined`, а `leaveRoom` не может её найти; `destroy()` вызывает `room.deleteMember` (`src/Member/index.js:309-326`) и падает с `TypeError`.
-
-## Исключение подписчика прерывает рассылку и теряет событие
-
-`Event.call` вызывает коллбэки без `try/catch` (`src/Event/index.js:81-96`), `Provider.sendEvent` — тоже (`src/Provider/index.js:8-13`). В `EventPull.tick` событие сначала извлекается `shift()`, затем передаётся коллбэку (`src/EventPull/index.js:21-28`): при исключении событие теряется, остальные подписчики не вызываются, а ошибка уходит в таймер.
+`src/Tools/transport/index.js:50-56` хранит участников, но не реализует `deleteMember`, а `memberUid()` возвращает `undefined`; `sendEvent`, `subscribe` и `unsubscribe` — пустые заглушки. `Member.setOutsideRoom` использует `room.memberUid()` как ключ `outsideRooms` (`src/Member/index.js:269-275`), поэтому клиентская комната попадает под ключ `undefined`, а `leaveRoom` не может её найти; `destroy()` вызывает `room.deleteMember` (`src/Member/index.js:319-336`) и падает с `TypeError`.
 
 ## `loggingErrorEvent`: код пишет `error.name`, тип ждёт `error.sourceName`
 
@@ -61,7 +57,3 @@ Worker создаётся из Blob-URL (`src/Ticker/browser.js:3-6`), но `sto
 ## Мутация входных объектов при отправке
 
 `Member.send` добавляет `sourceUid` прямо в переданный payload (`src/Member/index.js:146-149`), а `room.sendEvent` проставляет `timestamp` в переданное сообщение (`src/Tools/room/tool.js:60-74`). Для замороженных объектов это приведёт к исключению, для переиспользуемых — к неожиданному изменению исходных данных.
-
-## `Member.send` не вычисляет `hash`, кэш дублей не работает
-
-`Member.send` (`src/Member/index.js:146-155`) создаёт сообщение через `typeMsg.createMsg` и не вычисляет поле `hash`; у типов с полем `hash` остаётся случайное значение из `type.rand()`. `checkCache` (`src/Member/index.js:174-194`) сравнивает именно `msg.hash`, поэтому повторные внешние сообщения не отсекаются.
